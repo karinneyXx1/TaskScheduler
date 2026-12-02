@@ -1,0 +1,12 @@
+/build/
+/.vs/
+/.vscode/
+*.user
+/.cache/
+/scripts/
+*.sh
+*.json
+*.env
+httplib.h
+.venv
+__pycache__
