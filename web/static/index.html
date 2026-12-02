@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <title>Рекомендации мест</title>
+    <style>
+        body {
+            background-color: #270f5c;
+            color: #ffffff;
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            min-height: 100vh;
+        }
+
+        input {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            border-radius: 25px;
+            padding: 12px 24px;
+            font-size: 16px;
+            color: white;
+            width: 300px;
+            margin-bottom: 15px;
+            outline: none;
+            display: block;
+        }
+
+        input::placeholder {
+            color: rgba(255, 255, 255, 0.5);
+        }
+
+        button {
+            background-color: #217ad3;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            font-size: 16px;
+            font-weight: bold;
+            border-radius: 25px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-bottom: 20px;
+        }
+
+        button:hover {
+            background-color: #025cb6;
+            transform: scale(1.05);
+        }
+
+        button:active {
+            transform: scale(0.95);
+        }
+
+        h1 { color: #ffffff; }
+
+        .weather-block {
+            background: linear-gradient(135deg, #3a1f7a, #1e0f4a);
+            padding: 20px;
+            border-radius: 15px;
+            margin-bottom: 25px;
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .weather-icon { font-size: 48px; }
+        .weather-info { flex: 1; }
+        .weather-temp { font-size: 32px; font-weight: bold; margin: 0; }
+        .weather-desc { font-size: 18px; margin: 5px 0 0 0; opacity: 0.9; }
+
+        .place-card {
+            background-color: #2a2a2a;
+            padding: 20px;
+            border-radius: 15px;
+            margin-bottom: 15px;
+            border-left: 5px solid #217ad3;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .place-card:hover {
+            transform: translateX(5px);
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+        }
+
+        .place-name { font-size: 22px; font-weight: bold; margin: 0 0 8px 0; color: #75b9ff; }
+        .place-address { margin: 5px 0; font-size: 14px; opacity: 0.8; }
+        .place-distance { margin: 5px 0 0 0; font-size: 14px; color: #8bc34a; font-weight: bold; }
+
+        #result { margin-top: 20px; }
+    </style>
+</head>
+
+<body>
+    <h1>🗺️ Рекомендации мест</h1>
+
+    <div class="weather-block">
+        <div class="weather-icon"></div>
+        <div class="weather-info">
+            <div class="weather-temp"></div>
+            <div class="weather-desc"></div>
+        </div>
+    </div>
+
+    <input id="city-input" type="text" placeholder="Введите город...">
+
+    <label style="display: flex; align-items: center; gap: 10px; margin-bottom: 15px; cursor: pointer;">
+        <input type="checkbox" id="with-description" style="width: 18px; height: 18px; cursor: pointer;">
+        <span>Добавить описания мест</span>
+    </label>
+
+    <button>Найти места</button>
+
+    <div id="result"></div>
+
+    <script>
+        function Render(data, city_entered) {
+            const distance_label = city_entered ? 'от центра города' : 'от вас';
+               function MakePlaceCard(place) {
+                return '<div class="place-card">' +
+                '<div class="place-name">' + place.name + '</div>' +
+                '<div class="place-address">📍 ' + place.address + '</div>' +
+                (place.description ? '<div class="place-desc">' + place.description + '</div>' : '') +
+                '<div class="place-distance">↔️ ' + place.distance + ' м ' +distance_label+
+                '</div>'+'</div>';
+            }
+            let places_to_show = data.places.slice(0, 5);
+            let arr = places_to_show.map(MakePlaceCard); 
+            let str = arr.join('');
+
+            document.getElementById('result').innerHTML = str;
+            document.querySelector('.weather-icon').textContent = data.weather.icon;
+            document.querySelector('.weather-temp').textContent = `+${data.weather.temp}°C`;
+            document.querySelector('.weather-desc').textContent = data.weather.desc;
+        }
+
+        document.querySelector('button').addEventListener('click', async function () {
+            const city = document.getElementById('city-input').value.trim();
+            document.getElementById('result').innerHTML =
+                city
+                ? '<p style="opacity:0.6">🔍 Ищем места рядом...</p>'
+                : '<p style="opacity:0.6">🔍 Город не введён - ищем места рядом с вашим местоположением...</p>';
+
+            try {
+                const with_descr = document.getElementById('with-description').checked;
+                const url = `http://localhost:5000/api/recommendations${city ? '?city=' + encodeURIComponent(city) : '?'}${with_descr ? '&description=true' : ''}`;
+                const res = await fetch(url, { signal: AbortSignal.timeout(60000) });
+
+                const data = await res.json();
+
+                if (!res.ok) {
+                    document.getElementById('result').innerHTML = `
+                        <div style="
+                            background: rgba(255,80,80,0.15);
+                            border: 1px solid rgba(255,80,80,0.4);
+                            border-radius: 12px;
+                            padding: 20px;
+                            text-align: center;
+                        ">
+                            <div style="font-size: 32px">⚠️</div>
+                            <p>${data.error || 'Неизвестная ошибка'}</p>
+                        </div>`;
+                    return;
+                }
+
+                Render(data, city !== '');
+            } catch {
+                document.getElementById('result').innerHTML = `
+                    <div style="
+                        background: rgba(255,80,80,0.15);
+                        border: 1px solid rgba(255,80,80,0.4);
+                        border-radius: 12px;
+                        padding: 20px;
+                        text-align: center;
+                    ">
+                        <div style="font-size: 32px">⚠️</div>
+                        <p>Не удалось получить данные</p>
+                        <p style="opacity:0.7;font-size:14px">Проверьте подключение к интернету и попробуйте снова :(</p>
+                    </div>`;
+            }
+        });
+    </script>
+
+</body>
+
+</html>
